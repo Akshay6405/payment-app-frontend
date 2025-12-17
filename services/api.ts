@@ -1,8 +1,8 @@
 // services/api.ts
 import axios from 'axios';
 
-// ⚠️ REPLACE WITH YOUR IP
-const API_URL = 'http://192.168.1.6:3000'; 
+// Use `API_URL` from `.env` (via @env). Fallback to local IP if not provided.
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.164.237.113:3000';
 
 export const fetchCustomers = async () => {
   try {
