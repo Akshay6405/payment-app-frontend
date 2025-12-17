@@ -1,98 +1,112 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, Text, View, ScrollView, SafeAreaView, StatusBar, Image, Alert, RefreshControl } from 'react-native';
+// ✅ Import new service and component
+import { fetchCustomers, makePayment, fetchAnalytics } from '../../services/api';
+import DashboardStats from '../../components/DashboardStats'; 
+import LoanCard from '../../components/LoanCard';
+import PaymentForm from '../../components/PaymentForm';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const LOGO = require('../../assets/images/logo.png'); 
 
-export default function HomeScreen() {
+export default function Index() {
+  const [customers, setCustomers] = useState([]);
+  
+  // ✅ New State for Stats
+  const [stats, setStats] = useState({ collected_today: 0, pending_total: 0 });
+
+  const [accountNo, setAccountNo] = useState('');
+  const [amount, setAmount] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      // ✅ Fetch both Customers and Analytics in parallel
+      const [custData, statsData] = await Promise.all([
+        fetchCustomers(),
+        fetchAnalytics()
+      ]);
+      setCustomers(custData);
+      setStats(statsData);
+    } catch (e) { console.log('API Error'); }
+  };
+
+  const handlePay = async () => {
+    if (!accountNo || !amount) return Alert.alert('Error', 'Enter account and amount');
+    setLoading(true);
+    try {
+      await makePayment(accountNo, parseFloat(amount));
+      Alert.alert('Success', 'Payment Received & Balance Updated');
+      setAmount('');
+      setAccountNo(''); 
+      
+      // ✅ Refresh data (Numbers will update instantly)
+      loadData(); 
+
+    } catch (e) {
+      Alert.alert('Failed', 'Transaction error. Check Account No.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+    setRefreshing(false);
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      <ScrollView contentContainerStyle={styles.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+        
+        <View style={styles.header}>
+          <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+          <View>
+            <Text style={styles.title}>NovaPay</Text>
+            <Text style={styles.subtitle}>Collector Dashboard</Text>
+          </View>
+        </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        {/* ✅ ADD THE DASHBOARD COMPONENT HERE */}
+        <DashboardStats collected={stats.collected_today} pending={stats.pending_total} />
+
+        <PaymentForm 
+          accountNo={accountNo} 
+          setAccountNo={setAccountNo} 
+          amount={amount} 
+          setAmount={setAmount} 
+          onPay={handlePay} 
+          loading={loading} 
+        />
+
+        <Text style={styles.sectionTitle}>Active Collections</Text>
+        {customers.map((cust: any) => (
+          <LoanCard 
+            key={cust.account_number} 
+            customer={cust} 
+            isSelected={accountNo === cust.account_number}
+            onSelect={setAccountNo} 
+          />
+        ))}
+
+        <View style={{ height: 40 }} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  container: { flex: 1, backgroundColor: '#fdfdfd' },
+  scroll: { padding: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, marginTop: 10 },
+  logo: { width: 50, height: 50, marginRight: 15 }, 
+  title: { fontSize: 24, fontWeight: '800', color: '#1E293B' },
+  subtitle: { color: '#64748B' },
+  sectionTitle: { fontSize: 20, fontWeight: '700', marginBottom: 15, marginLeft: 4, color: '#1E293B' },
 });
